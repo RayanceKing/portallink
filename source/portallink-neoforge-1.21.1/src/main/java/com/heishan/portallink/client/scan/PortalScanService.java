@@ -148,16 +148,6 @@ public final class PortalScanService {
                 LinkageResolver.applyConflicts(forward, backward));
         List<PortalEntry> otherEntries = new ArrayList<>(
                 LinkageResolver.applyConflicts(backward, forward));
-
-        // One line that says which dimension each list really belongs to. Without it a snapshot that
-        // carries the other dimension's gate looks identical to a correct one in the overlay.
-        com.heishan.portallink.PortalLink.LOGGER.info("[scan] {} ms | sourceDim={} source={}({} found) "
-                        + "other={}({} found) entries={} otherEntries={}",
-                System.currentTimeMillis() - startedAt,
-                sourceDim.location(), source.dimension().location(), source.count(),
-                other.dimension().location(), other.count(), entries.size(),
-                otherEntries.size());
-
         return new PortalSnapshot(sourceDim, source, other, entries, otherEntries,
                 other.complete() || other.count() > 0, authoritative,
                 System.currentTimeMillis());

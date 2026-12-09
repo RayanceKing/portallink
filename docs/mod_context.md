@@ -1832,3 +1832,226 @@ X/Z 各差约 1.3 / 1.0 格。**减掉一个与引擎实际使用值不同的相
 **走动时，是橙色整体平移、白色整体平移，还是两者一起平移？**
 
 这一个观察能直接定位到"姿势错 / 坐标错 / 两者都被再补一次"，不需要再猜。
+
+# 26.4 适配记录 / Minecraft 26.4 port
+
+## 一、目标与坐标 / Targets and coordinates
+
+两个新实例：
+
+    E:\@26.3\.minecraft\versions\26.4-Fabric     MC 26.4 + Fabric Loader 0.20.1 + fabric-api 0.169.2+26.4
+    E:\@26.3\.minecraft\versions\26.4-NeoForge   MC 26.4 + NeoForge 26.4.0.0-beta  (FML 13.0.0)
+
+新工程（从 26.3 对应工程复制，只改胶水层与坐标）：
+
+    source\portallink-fabric-26.4      ← source\portallink
+    source\portallink-neoforge-26.4    ← source\portallink-neoforge-26.3
+
+版本号统一提到 **1.17.0**（`mod_version` + `PortalLink.MOD_VERSION`，后者此前硬编码在代码里，已同步）。
+
+## 二、构建工具链 / Toolchain
+
+26.4 的构建有两处硬性要求，都**不是**代码问题：
+
+| 项 | 26.3 | 26.4 | 结论 |
+| --- | --- | --- | --- |
+| Gradle | 9.7.1 | **≥ 9.9.0** | Loom 1.20.0-alpha.37 要求 9.9.0；1.19.7 要求 9.8.0 |
+| Fabric Loom | 1.18.4 | **1.20.0-alpha.37** | 1.18.4 解析 MC 26.4 版本号时抛 `NumberFormatException: "3-mojang"` |
+| NeoForge | 26.3.0.103 | 26.4.0.0-beta | 该版本在 maven.neoforged.net 上存在（HTTP 200） |
+
+已下载 `toolchain\gradle-9.9.3`。**实测 Gradle 9.9.3 对全部五个工程都兼容**（26.3 / 1.21.1 / 26.4 都能构建），
+所以可以统一用它，不必维护两套。
+
+代理：`~/.gradle/gradle.properties` 里已配 `127.0.0.1:10808`。若把 `GRADLE_USER_HOME` 指到工程内的
+`.gradle-home`，该目录没有代理配置，会得到 `Connection timed out` —— 这不是仓库问题。
+
+## 三、真实的 API 断点 / Actual API breaks
+
+只有三处，全部是「参数变少」型改动，业务逻辑零改动：
+
+### 1. `GuiLayer#render` 去掉 `DeltaTracker`（NeoForge）
+
+    // 26.3
+    void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker);
+    // 26.4
+    void render(GuiGraphicsExtractor graphics);
+
+判据：`javap -classpath neoforge-26.4.0.0-beta-universal.jar net.neoforged.neoforge.client.gui.GuiLayer`
+
+### 2. `Screen#extractRenderState` 去掉 `mouseX/mouseY/partialTick`
+
+    // 26.3
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick);
+    // 26.4
+    public void extractRenderState(GuiGraphicsExtractor g);
+
+### 3. Fabric 的渲染上下文改名
+
+    // 26.3
+    net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+    // 26.4
+    net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
+
+**方法集完全相同**（`submitNodeCollector()` / `poseStack()` / `levelState()`），纯改名。
+`LevelRenderEvents.BEFORE_GIZMOS` 仍在，回调接口变为 `BeforeGizmos#beforeGizmos(LevelSubmitContext)`。
+
+同时注意：`LevelExtractionContext`（新增）带 `camera()` / `level()` / `deltaTracker()`，
+而 `LevelSubmitContext` 只有 `levelState()`；相机位置要从
+`context.levelState().cameraRenderState.pos` 取。
+
+## 四、验证状态 / Verification
+
+| 目标 | 编译 | 打包自检 | 真机加载 | 可视化 |
+| --- | --- | --- | --- | --- |
+| Fabric 26.3 (`portallink`) | ✅ | ✅ | 早前已验 | 已验 |
+| NeoForge 26.3 | ✅ | ✅ | ✅ | 用户已验 |
+| NeoForge 1.21.1 | ✅ | ✅ | ✅ | 用户已验 |
+| **Fabric 26.4** | ✅ | ✅ | ✅ | **✅ 2026-12-09 截图** |
+| **NeoForge 26.4** | ✅ | ✅ | ✅ | **✅ 2026-12-09 截图** |
+
+两个 26.4 的加载证据（来自实例 `latest.log`）：
+
+    Fabric 26.4:
+      - portallink 1.17.0                       ← Loader 识别
+      [Portal Link] common init
+      PortalLink client initialised
+      Reloading ResourceManager: ..., portallink
+
+    NeoForge 26.4:
+      Portal Link (Nether Portal Linkage Preview) 1.17.0 (portallink)
+      Portal Link 1.17.0 (NeoForge) initialised
+      Reloading ResourceManager: ..., mod/portallink
+
+两者的 26.4 渲染路径与 26.3 **逐字节相同**（gizmo 代码未变），所以风险不在世界渲染，
+而在 HUD 层与配置界面——那正是 `GuiLayer` / `extractRenderState` 两处签名变化所在，
+已按 26.4 签名改过并通过编译。
+
+## 五、踩坑 / Traps found this round
+
+1. **实例自带模组会挡住启动。** `bubbleworld-neoforge-26.4-1.1.0.jar` 文件名写 26.4，
+   但内部声明的范围是 `[26.3, 26.4)`，FML 13 因此拒绝启动整个客户端：
+
+       Mod bubbleworld requires minecraft 26.3 or above, and below 26.4
+
+   这不是本模组的问题。测试时把它改名 `.hold` 即可绕开。
+
+2. **`Screenshot.grab(File, ...)` 的第一个参数被当成目录**，实际文件落在
+   `<参数>\screenshots\<时间戳>.png`，而不是参数本身那个文件名。
+
+3. **`Minecraft#getMainRenderTarget()` 在 26.4 不存在**，改为
+   `client.gameRenderer.mainRenderTarget()`。
+
+4. **PowerShell 的 `**\*.java` 通配不会递归。** 1.16.4 声称「已清空诊断代码」时用它做 grep，
+   漏掉了 `PortalScanService` 里的 `[scan]` 与 Fabric 侧的 `[ranges]`，直到 26.4 真机运行看到
+   `[scan]` 输出才发现。正确写法：
+
+       Get-ChildItem <dir> -Recurse -Filter '*.java' | Select-String -Pattern ...
+
+   本轮已把五个工程的诊断代码全部清干净（搜索 `[probe] [pose] [ranges] [entries] [scan] [capture] [submit] [labels]` 均为 0 命中）。
+
+5. **`-QuickPlayWorld` 在存档不可用时会新建世界**，于是测试环境里出现空世界
+   `新的世界 (1)`，没有传送门可看——截图验证时要注意先确认载入的是哪个存档。
+
+6. **字符串替换改代码后必须回读验证。** 给 tick 方法插入 `CaptureProbe.tick()` 时，
+   替换因换行不匹配静默失败，但构建仍然成功（类只是没被调用），差点误判为「探针不工作」。
+
+---
+
+# 26.4 真机验证（2026-12-09 晚，本轮结论）
+
+目标不是"编译通过"，而是**在世界里看见**。两个 26.4 实例各做了一次完整验证，证据同时有
+日志（机读）与截图（人读）。
+
+## 六、1 结果
+
+| 目标 | 构建 | 部署 | 真机 | HUD | 世界叠加 | 证据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fabric 26.4 | ✅ | ✅ `453C6FB14D10` | ✅ | ✅ | ✅ 门框 + 范围墙 | `screenshots\26.4\fabric-26.4-hud-and-range.png` |
+| NeoForge 26.4 | ✅ | ✅ `3214E12B03CB` | ✅ | ✅ | ✅ 门框 + 范围墙 + `#1` 区号 + 导引线 | `screenshots\26.4\neoforge-26.4-hud-label-range.png` |
+
+截图里能直接读到的内容：
+
+    Fabric   HUD「传送门: 1 个 / 已链接 #4 20,64,20 → #5 2,62,2（0）」+ 橙色门框 + 橙色范围墙
+    NeoForge HUD「传送门: 1 个 / 已链接 #4 2,62,2 → #2 20,64,20（6）」+ 门框 + 区号 #1
+             + 门上两行标签 + 每 8 格一根导引线 + 整屏橙色范围墙
+
+机读侧（同一个会话的日志）：
+
+    [chain] config loaded from ...\26.4-Fabric\config\portallink.json enabled=true
+    [chain] enabled=true panel=true ranges=true renderCalls=761
+    [chain] sourceDim=minecraft:overworld entries=1 otherDim=minecraft:the_nether
+            otherEntries=1 otherKnown=true authoritative=true
+    [chain]   here overworld@20,63,20 LINKED -> the_nether@2,61,2
+    [chain]   other the_nether@2,61,2 LINKED -> overworld@20,63,20
+
+`renderCalls` 以 60/s 递增 ⇒ 世界渲染钩子每帧都在跑（这正是 playbook B 类静默失败的唯一凭证）。
+`authoritative=true` ⇒ 走的是服务端 POI 索引，不是客户端兜底扫描。
+
+## 六、2 验证方法（可复用）
+
+1. **造一对门**：数据包装进存档 `datapacks\`，`load` 放 `init`、`tick` 放 `move`，
+   `move` 每 400 tick 重复一次。两个必须踩对：
+
+   * `pack.mcmeta` 用**新格式**（26.4 的 `pack_version.data_major = 129`）：
+
+         { "pack": { "description": "...", "min_format": 129, "max_format": 129 } }
+
+     旧的 `"pack_format": 48` 会被判为不兼容而**整个数据包不加载**（1.21.1 的夹具是 48）。
+   * 目录仍是单数 `data/<ns>/function/` 与 `data/minecraft/tags/function/`（26.4 实测有效）。
+
+2. **玩家必须被反复 teleport**：`load`/早期 tick 触发时玩家还没进世界，`tp @a` 是空操作，
+   一次性序列会静默错过（本轮第一版夹具就是这样：门建好了、人没动）。
+3. **进下界建门要先 tp 过去**：`execute in the_nether run fill` 在该维度区块未加载时静默失败。
+4. **截图只能由模组自己抓**：从脚本启动的客户端桌面窗口不合成，
+   必须在**客户端 tick** 里 `Screenshot.grab(dir, client.gameRenderer.mainRenderTarget(), cb)`
+   （26.4 没有 `Minecraft#getMainRenderTarget()`）。
+
+## 六、3 本轮踩到的坑（都不是模组业务代码的问题）
+
+| # | 现象 | 根因 | 判据 / 修法 |
+| --- | --- | --- | --- |
+| 1 | 客户端**一行日志都没写**就退出，`Start-Process` 返回的 pid 立刻消失 | 实例 JSON 的 `net.fabricmc:*` 条目只有 Maven 坐标、**没有 `downloads.artifact`**，启动脚本按旧逻辑跳过 → classpath 上没有 `fabric-loader`，`KnotClient` 找不到 | `classpath: 84 entries`（原来 76）。已给 `tools\launch-instance.ps1` 加 Maven 坐标回退 |
+| 2 | 两个客户端同时写同一份 `latest.log`，日志自相矛盾（`enabled=true` 与 `enabled=false` 交替，同一份代码出现带/不带新字段的两种格式） | **客户端进程名是 `javaw.exe`**，而排查脚本用 `Get-Process java` / `Name='java.exe'` 过滤，永远看不到残留客户端；旧的没杀掉，新的又起来 | 先 `Get-Process java,javaw` 杀干净并确认 0 个，再启动；**一份日志只允许一个客户端** |
+| 3 | 界面上什么都没有（无 HUD、无门框、无范围） | 实例 `config\portallink.json` 里 `"enabled": false`——**P 键总开关是持久化的**，之前按过 | `[chain] enabled=false`。两个 26.4 实例都已改回 `true` |
+| 4 | 数据包报 `Failed to load function plprobe26:init ... position 9: gamerule` | 26.4 的 gamerule 命令名变了，`gamerule doImmediateRespawn` 不再接受（`GameRules.IMMEDIATE_RESPAWN` 仍存在，名字去掉了 `do` 前缀） | 夹具改为不依赖任何 gamerule；判据是错误信息里的 `at position 9` |
+| 5 | `java.io.IOException: 另一个程序已锁定文件的一部分` | 同上第 2 条，两个客户端抢同一个 `session.lock` | 见第 2 条 |
+| 6 | 26.4 客户端启动约 1 分钟后自行干净退出（`Stopping!`，无 crash-report、无 `hs_err`） | 这台机器上脚本启动的客户端窗口不合成，属于环境现象；与本模组无关 | 判据：日志末尾是 `Stopping!` 而不是异常；`crash-reports\` 里没有本次时间戳的文件 |
+
+## 六、4 交付物
+
+| 文件 | 说明 |
+| --- | --- |
+| `source\portallink-fabric-26.4` | 工程（`mod_version=1.17.0`，Loom 1.20.0-alpha.37，Gradle 9.9.3） |
+| `source\portallink-neoforge-26.4` | 工程（NeoForge 26.4.0.0-beta，FML 13，ModDevGradle 2.0.148） |
+| `portallink-fabric-26.4-1.17.0.jar` (98,932 B) | 部署在 `26.4-Fabric\mods\` |
+| `portallink-26.4-neoforge-1.17.0.jar` (96,318 B) | 部署在 `26.4-NeoForge\mods\` |
+
+两个 jar 均通过 `jar_check.py`（元数据、语言键 57×2、无 `*Client` 入口残留），
+且**不含** `gametest` 与任何临时探针（`CaptureProbe` 已删除，`[chain]`/`renderCalls` 已清除）。
+
+> 构建命令（两个工程通用，注意 26.4 需要 Gradle ≥ 9.9、且要用带代理的 `~\.gradle`）：
+
+      $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot'
+      $env:GRADLE_USER_HOME = "$env:USERPROFILE\.gradle"
+      E:\Project\portallink\toolchain\gradle-9.9.3\bin\gradle.bat -p <工程目录> build --console=plain
+
+> 真机启动（本轮修好的启动器）：
+
+      .\tools\launch-instance.ps1 -Instance 26.4-Fabric  -QuickPlayWorld '新的世界' -NoEarlyWindow
+      .\tools\launch-instance.ps1 -Instance 26.4-NeoForge -QuickPlayWorld '新的世界' -NoEarlyWindow
+
+## 六、5 测试留下的痕迹（可自行清理）
+
+两个 26.4 实例的测试存档 `新的世界` 里，验证用的一对门仍然存在——**它们就是截图的取景对象**，
+留着可以直接按 P 复看效果：
+
+| 维度 | 门坐标（最小角） | 建法 |
+| --- | --- | --- |
+| 主世界 | `20,63,20` | 黑曜石框 4×5 + `nether_portal[axis=x]` 2×3 |
+| 下界 | `2,61,2` | 同上（主世界坐标 ÷8，符合原版换算） |
+
+验证用的数据包 `plprobe26` 已经**从两个存档里删掉**（否则每次进世界都会重建门并把玩家传走）。
+夹具源码保留在 `tmp\fixture26\`，下次要复测直接复制到 `saves\<存档>\datapacks\` 即可。
+
+> 注意：这两个存档的玩家位置被夹具设到了 `26, 62, 26`（正对主世界门）。
+

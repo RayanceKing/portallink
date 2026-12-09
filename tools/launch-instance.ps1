@@ -42,6 +42,21 @@ $classpath.Add((Join-Path $versionDir "$Instance.jar"))
 foreach ($library in $version.libraries) {
     $path = $null
     if ($library.downloads -and $library.downloads.artifact) { $path = $library.downloads.artifact.path }
+    if (-not $path -and $library.name) {
+        # Profile JSONs written by Fabric-based launchers carry only the Maven coordinate
+        # ("net.fabricmc:fabric-loader:0.20.1") and no downloads block. Deriving the path from the
+        # coordinate is the only way to get fabric-loader / intermediary / sponge-mixin on to the
+        # classpath; skipping them makes the JVM die with "Could not find or load main class
+        # net.fabricmc.loader.impl.launch.knot.KnotClient" before a single log line is written.
+        $parts = $library.name.Split(':')
+        if ($parts.Count -ge 3) {
+            $groupPath = $parts[0].Replace('.', '/')
+            $artifact = $parts[1]
+            $versionPart = $parts[2]
+            $classifier = if ($parts.Count -ge 4) { '-' + $parts[3] } else { '' }
+            $path = "$groupPath/$artifact/$versionPart/$artifact-$versionPart$classifier.jar"
+        }
+    }
     if (-not $path) { continue }
     $full = Join-Path (Join-Path $MinecraftRoot 'libraries') ($path -replace '/', '\')
     if (Test-Path $full) { $classpath.Add($full) } else { $missing.Add($path) }

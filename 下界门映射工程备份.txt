@@ -1057,3 +1057,32 @@
        顺带把 PortalWorldRenderer 回到 300 行、索引 0 违规。
     3) 运行 errs=0；截图可见橙色 8 格导引线与白色对照棱边同时出现。
     4) 待用户回答：走动时橙动/白动/两者一起动 → 直接定位姿势错、坐标错、还是引擎再补一次相机。
+
+[078] 2026-12-09 22:49:53
+  备份包：backup\mc26-4-port-20261209-224952.zip（2945.7 KB，320 个文件）
+  即将进行的操作：
+    26.4 适配：新增 Fabric 26.4 与 NeoForge 26.4 两个目标，版本号 1.17.0。
+    1) 新工程 source/portallink-fabric-26.4（← portallink）与 source/portallink-neoforge-26.4（← neoforge-26.3），
+       只改胶水层与坐标。版本 1.17.0（mod_version + PortalLink.MOD_VERSION 硬编码一并修）。
+    2) 工具链：Loom 1.18.4 解析 MC 26.4 抛 NumberFormatException("3-mojang")；Loom 1.20.0-alpha.37 要求
+       Gradle>=9.9.0。已下载 toolchain/gradle-9.9.3，实测对五个工程全部兼容。
+    3) 真实 API 断点仅三处（均为参数变少，业务逻辑零改动）：
+       - GuiLayer#render 去掉 DeltaTracker
+       - Screen#extractRenderState 去掉 mouseX/mouseY/partialTick
+       - Fabric LevelRenderContext → LevelSubmitContext（纯改名，方法集相同）
+    4) 验证：五个 jar 全部编译+自检通过；26.4 两端真机加载成功（Fabric: "PortalLink client initialised"；
+       NeoForge: "Portal Link 1.17.0 (NeoForge) initialised"），无模组异常。26.4 渲染代码与 26.3 相同，
+       变化只在 HUD/配置界面签名，已按新签名改。
+    5) 踩坑：bubbleworld 26.4 jar 内部范围写成 [26.3,26.4) 会挡住 FML 启动；Screenshot.grab 首参按目录处理；
+       Minecraft#getMainRenderTarget 在 26.4 改为 gameRenderer.mainRenderTarget()；
+       PowerShell 的 **\*.java 不递归导致 1.16.4 的清理遗漏，本轮已修。
+
+[079] 2026-12-09 22:51:43
+  备份包：backup\readme-five-targets-20261209-225143.zip（2948.4 KB，320 个文件）
+  即将进行的操作：
+    补：README 更新为五个构建目标（1.17.0），新工程文件已在 tools/file-index-notes.txt 登记，索引 0 违规。
+
+[080] 2026-12-09 23:34:41
+  备份包：backup\26-4-verified-20261209-233441.zip（2951.5 KB，322 个文件）
+  即将进行的操作：
+    26.4 双加载器真机验证后：清理临时诊断（CaptureProbe/[chain]/renderCalls）并重新构建部署

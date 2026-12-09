@@ -7,7 +7,7 @@ public final class PortalLink {
 
     public static final String MOD_ID = "portallink";
     public static final String MOD_NAME = "Portal Link";
-    public static final String MOD_VERSION = "1.16.3";
+    public static final String MOD_VERSION = "1.17.0";
 
     public static final String AUTHOR = "黑山大叔";
     public static final String HOMEPAGE = "https://space.bilibili.com/19428259";

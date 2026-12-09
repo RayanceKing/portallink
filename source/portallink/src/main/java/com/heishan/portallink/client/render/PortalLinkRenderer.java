@@ -40,8 +40,6 @@ public final class PortalLinkRenderer {
     public static final Identifier ID =
             Identifier.fromNamespaceAndPath(PortalLink.MOD_ID, "portal_ranges");
 
-    /** Timestamp of the snapshot whose columns were last logged, so it happens once per scan. */
-    private static long lastLoggedTimestamp = -1L;
 
     /** Last frame timestamp, used to size the gizmo retention window to the real frame time. */
     private static long lastFrameNanos;
@@ -92,7 +90,6 @@ public final class PortalLinkRenderer {
             // makes it read as fixed - a full-height wall fills the screen and looks like it moves.
             List<RangeMarker> markers = RangePlanner.plan(snapshot, groups,
                     client.level.getMinY(), client.level.getMaxY());
-            logOncePerScan(snapshot, markers);
             PortalRangeRenderer.render(context, markers, colors, config, eye, maxDistSq);
         }
 
@@ -109,47 +106,6 @@ public final class PortalLinkRenderer {
             drawPortal(entry, colors.colorOf(entry, groups), config, eye, maxDistSq);
         }
     }
-
-    /**
-     * Log one line per scan describing the claim columns exactly.
-     *
-     * <p>Geometry was guessed at three times in a row from screenshots and was wrong each time. A
-     * single machine-readable line per scan turns "the range looks small" into concrete numbers
-     * (half edge, block bounds, band heights) that can be checked against the arithmetic.</p>
-     */
-    private static void logOncePerScan(PortalSnapshot snapshot, List<RangeMarker> markers) {
-        if (snapshot.timestamp() == lastLoggedTimestamp) {
-            return;
-        }
-        lastLoggedTimestamp = snapshot.timestamp();
-        if (!PortalLink.LOGGER.isInfoEnabled()) {
-            return;
-        }
-        StringBuilder sb = new StringBuilder("[ranges] columns=").append(markers.size())
-                .append(" entriesHere=").append(snapshot.entries().size())
-                .append(" entriesOther=").append(snapshot.otherEntries().size())
-                .append(" otherKnown=").append(snapshot.otherKnown())
-                .append(" authoritative=").append(snapshot.authoritative());
-        for (RangeMarker marker : markers) {
-            sb.append(" | group=").append(shortGroup(marker.groupKey()))
-                    .append(" owner=").append(marker.ownerPos().getX()).append(',')
-                    .append(marker.ownerPos().getY()).append(',')
-                    .append(marker.ownerPos().getZ())
-                    .append(" half=").append((int) marker.half())
-                    .append(" x=").append(marker.minBlockX()).append("..").append(marker.maxBlockX())
-                    .append(" z=").append(marker.minBlockZ()).append("..").append(marker.maxBlockZ())
-                    .append(" y=").append((int) marker.bottomY()).append("..")
-                    .append((int) marker.topY());
-        }
-        PortalLink.LOGGER.info(sb.toString());
-    }
-
-    /** Group ids contain control characters; keep the log readable. */
-    private static String shortGroup(String groupKey) {
-        return groupKey.length() <= 40 ? groupKey.replace('\u0001', '/')
-                : groupKey.substring(0, 40).replace('\u0001', '/') + "..";
-    }
-
     private static void drawPortal(PortalEntry entry, int color, PortalLinkConfig config, Vec3 eye,
                                    double maxDistSq) {        // Wireframe hugging the portal blocks, so the frame itself is unambiguous.
         PortalGizmoSupport.finish(

@@ -6,6 +6,9 @@
 
 A Minecraft **26.3 Fabric** client mod that previews how Nether portals link across dimensions, so you are never routed to the wrong portal.
 
+> 自 1.17.0 起同一套业务代码另有 **26.4 Fabric / 26.4 NeoForge / 26.3 NeoForge / 1.21.1 NeoForge** 四个构建目标，
+> 产物与验证记录见 `README.md` 的构建目标表和 `docs\mod_context.md` 第 26.4 节。
+
 ---
 
 ## 中文说明
