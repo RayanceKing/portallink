@@ -2055,3 +2055,85 @@ X/Z 各差约 1.3 / 1.0 格。**减掉一个与引擎实际使用值不同的相
 
 > 注意：这两个存档的玩家位置被夹具设到了 `26, 62, 26`（正对主世界门）。
 
+---
+
+# 26.4.1 适配记录 / Minecraft 26.4.1 port（2026-12-19）
+
+## 七、1 目标与坐标
+
+| 目标 | 工程目录 | MC | 加载器 | 产物 |
+| --- | --- | --- | --- | --- |
+| **Fabric 26.4.1** | `source\portallink-fabric-26.4.1` | 26.4.1 | Fabric Loader 0.20.1 + API `0.170.0+26.4.1` | `portallink-fabric-26.4.1-1.18.0.jar` |
+| **NeoForge 26.4.1** | `source\portallink-neoforge-26.4.1` | 26.4.1 | NeoForge `26.4.1.3-beta` / FML 13 | `portallink-26.4.1-neoforge-1.18.0.jar` |
+
+实例：`E:\@26.3\.minecraft\versions\26.4.1-Fabric` 与 `...\26.4.1-NeoForge`。
+数据包/资源包格式 `data_major = 129`（与 26.4 相同，夹具 `tmp\fixture26` 直接可用）。
+版本号提到 **1.18.0**（两个新工程的 `mod_version` 与 `PortalLink.MOD_VERSION`）。
+
+两个新工程是从 26.4 对应工程整目录复制（排除 `build/.gradle/run/tmp`），业务代码逐文件同源，
+只改版本坐标与加载器胶水层。
+
+## 七、2 真实的 API 断点
+
+只有 NeoForge 的 HUD 层改名（Fabric 与 Minecraft 侧无破坏性变化）：
+
+    // NeoForge 26.4
+    net.neoforged.neoforge.client.event.RegisterGuiLayersEvent   → registerAboveAll(Identifier, GuiLayer)
+    net.neoforged.neoforge.client.gui.GuiLayer                   → render(GuiGraphicsExtractor)
+    // NeoForge 26.4.1
+    net.neoforged.neoforge.client.event.RegisterHudLayersEvent   → registerAboveAll(Identifier, HudLayer)
+    net.neoforged.neoforge.client.gui.HudLayer                   → render(GuiGraphicsExtractor)
+
+方法签名不变，纯类名更名；同批还有 `CustomizeGuiOverlayEvent`→`CustomizeHudOverlayEvent`、
+`RenderGuiEvent`→`RenderHudEvent`、`RenderGuiLayerEvent`→`RenderHudLayerEvent`（本模组未用到）。
+`PortalLinkClient` 里的处理函数随之改名为 `onRegisterHudLayers`。
+
+已用 `api_probe.py --diff` 核对：
+
+* Minecraft 侧：本模组 import 的 44 个 `net.minecraft.*`/`com.mojang.*` 类里 43 个公开成员完全一致，
+  `Identifier` 只新增了一个 `StreamCodec` 方法（只增不减）。
+* Fabric API：`LevelSubmitContext` / `LevelRenderEvents` / `HudElement` / `HudElementRegistry` /
+  `KeyMappingHelper` / `ClientTickEvents` / `ClientLifecycleEvents` / `ClientCommandRegistrationCallback` /
+  `ClientCommands` / `FabricClientCommandSource` 公开成员完全一致。
+* NeoForge：`ClientTickEvent` / `ClientStoppingEvent` / `RegisterClientCommandsEvent` /
+  `RegisterDebugRenderersEvent` / `RegisterKeyMappingsEvent` / `IConfigScreenFactory` 完全一致。
+* 编译器补充确认：两个工程改完坐标后 `build` 一次通过（`ServerPortalScanner` 有一条 deprecation 注记，不是错误）。
+
+## 七、3 验证结果（真机 + 截图）
+
+| 目标 | 编译 | 打包自检 | 真机加载 | HUD | 世界叠加 | 证据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fabric 26.4.1 | ✅ | ✅ | ✅ 零 WARN/ERROR | ✅ | ✅ 门框 + 范围墙 | `screenshots\26.4.1\fabric-26.4.1-hud-and-range.png` |
+| NeoForge 26.4.1 | ✅ | ✅ | ✅ 零 WARN/ERROR | ✅ | ✅ 门框 + 范围墙 + `#1` 区号 + 导引线 | `screenshots\26.4.1\neoforge-26.4.1-hud-label-range.png` |
+
+截图里读到的内容：
+
+    Fabric   HUD「传送门: 1 个 / 已链接 #2 20,64,20 → #3 2,62,2（0）」+ 橙色门框 + 橙色范围墙
+    NeoForge HUD「传送门: 1 个 / 已链接 #2 20,64,20 → #3 2,62,2（0）」+ 门框 + 区号 #1 + 导引线 + 范围墙
+
+机读证据（同一次运行，临时探针打印，验证后已删除）：
+
+    [chain] enabled=true panel=true ranges=true labels=true
+    [chain] sourceDim=minecraft:overworld entries=1 otherDim=minecraft:the_nether otherEntries=1
+            otherKnown=true authoritative=true
+    [chain]   here overworld@20,63,20 LINKED -> the_nether@2,61,2
+    [chain]   other the_nether@2,61,2 LINKED -> overworld@20,63,20
+
+验证方法沿用 26.4 那一套：`tmp\fixture26` 数据包装进实例存档 `新的世界`，玩家被送到 `26,62,26`
+正对主世界门；模组内临时加 `CaptureProbe`（客户端 tick 截图 + `[chain]` 日志），
+验证完连同钩子一起删除后重新构建，产物哈希与加探针前的干净构建完全一致
+（Fabric `299CE8EF1A30`，NeoForge `840643D9FB76`），并用干净 jar 再各跑一次加载确认零告警。
+
+产物大小：Fabric 98,939 B，NeoForge 96,320 B，均已部署到各自 `mods\`，源/部署 SHA256 一致。
+两个测试存档的验证用门仍在（主世界 `20,63,20` / 下界 `2,61,2`），玩家位置在 `26,62,26`；
+夹具数据包 `plprobe26` 已从存档删除。
+
+## 七、4 本轮踩到的坑
+
+| # | 现象 | 根因 | 处理 |
+| --- | --- | --- | --- |
+| 1 | NeoForge 编译报 `找不到符号 RegisterGuiLayersEvent / GuiLayer` | 26.4.1 把 HUD 层 API 改名为 `RegisterHudLayersEvent` / `HudLayer` | 改 import 与类型，`javap` 确认方法签名 `registerAboveAll(Identifier, HudLayer)` 不变 |
+| 2 | Fabric 截图左上角只看到别的模组的文字，本模组 HUD 不见 | 实例里的 `villager-breeding-watch` 把自己的面板画在左上角同一位置，后注册者盖住先注册者 | 临时把它的 jar 移到 `tmp\disabled-mods-26.4.1\` 复测（本模组 HUD 正常），**测试后已原样移回**。这不是本模组的 bug，但用户同装这两个模组时可能看到面板互相遮挡 |
+| 3 | 实例 mods 里 villager-breeding-watch 的版本在排查中从 1.1.3 变成 1.1.4 | 用户侧同时更新了模组；第一次按旧文件名移动是空操作 | 只移动实际存在的 1.1.4 并原样还原，未丢失任何文件 |
+
+

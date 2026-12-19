@@ -11,6 +11,10 @@
 /source/portallink-fabric-26.4/build/
 /source/portallink-neoforge-26.4/.gradle/
 /source/portallink-neoforge-26.4/build/
+/source/portallink-fabric-26.4.1/.gradle/
+/source/portallink-fabric-26.4.1/build/
+/source/portallink-neoforge-26.4.1/.gradle/
+/source/portallink-neoforge-26.4.1/build/
 /lib-build/
 /skills_extracted/
 
@@ -25,6 +29,10 @@
 /source/portallink-fabric-26.4/tmp/
 /source/portallink-neoforge-26.4/run/
 /source/portallink-neoforge-26.4/tmp/
+/source/portallink-fabric-26.4.1/run/
+/source/portallink-fabric-26.4.1/tmp/
+/source/portallink-neoforge-26.4.1/run/
+/source/portallink-neoforge-26.4.1/tmp/
 
 # ---- 临时文件与日志 ----
 /tmp/

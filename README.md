@@ -1,21 +1,23 @@
 # Portal Link / 传送门链接
 
-Preview Nether portal linkage in Minecraft **26.4 / 26.3 (Fabric)** and **NeoForge** (Minecraft **1.21.1**, **26.3** and **26.4**).
+Preview Nether portal linkage in Minecraft **26.4.1 / 26.4 / 26.3 (Fabric)** and **NeoForge** (Minecraft **1.21.1**, **26.3**, **26.4** and **26.4.1**).
 
 预览下界传送门的链接关系，避免"串门"——传送过去却被送到另一个传送门那边。
 
-## 五个构建目标 / Five build targets
+## 七个构建目标 / Seven build targets
 
 | 目标 | 目录 | 产物 |
 | --- | --- | --- |
+| Fabric 26.4.1 | `source\portallink-fabric-26.4.1` | `portallink-fabric-26.4.1-1.18.0.jar` |
+| NeoForge 26.4.1 | `source\portallink-neoforge-26.4.1` | `portallink-26.4.1-neoforge-1.18.0.jar` |
 | Fabric 26.4 | `source\portallink-fabric-26.4` | `portallink-fabric-26.4-1.17.0.jar` |
 | NeoForge 26.4 | `source\portallink-neoforge-26.4` | `portallink-26.4-neoforge-1.17.0.jar` |
 | Fabric 26.3 | `source\portallink` | `portallink-1.17.0.jar` |
 | NeoForge 26.3 | `source\portallink-neoforge-26.3` | `portallink-26.3-neoforge-1.17.0.jar` |
 | NeoForge 1.21.1 | `source\portallink-neoforge-1.21.1` | `portallink-1.21.1-neoforge-1.17.0.jar` |
 
-五个目标共用同一套 `core/`（链接算法）、配置、传送门编号与扫描策略，差别只在加载器胶水层与渲染层。
-构建方法、版本坐标与实测结论见 `docs\mod_context.md` 第 11 节。
+七个目标共用同一套 `core/`（链接算法）、配置、传送门编号与扫描策略，差别只在加载器胶水层与渲染层。
+构建方法、版本坐标与实测结论见 `docs\mod_context.md` 第 11 节与「26.4.1 适配记录」。
 
 ---
 
