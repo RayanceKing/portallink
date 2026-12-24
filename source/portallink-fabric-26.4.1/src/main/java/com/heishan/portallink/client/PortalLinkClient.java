@@ -28,7 +28,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class PortalLinkClient implements ClientModInitializer {
 
-    private static KeyMapping toggleKey;
+    private static KeyMapping configKey;
 
     @Override
     public void onInitializeClient() {
@@ -45,13 +45,9 @@ public final class PortalLinkClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(PortalLink.MOD_ID, "main"));
 
-        // One key for everything the mod draws, on P.
-        //
-        // The panel toggle and the settings screen used to have their own keys, which made "turn the
-        // mod off" mean remembering which of three keys to press. Everything visual now hangs off this
-        // single master switch; the settings screen is reachable from Mod Menu.
-        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.portallink.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_P,
+        // P opens the settings screen so every feature can be enabled deliberately by the player.
+        configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.portallink.config", InputConstants.Type.KEYBOARD, InputConstants.KEY_P,
                 category));
     }
 
@@ -65,16 +61,8 @@ public final class PortalLinkClient implements ClientModInitializer {
     }
 
     private static void handleKeys(Minecraft client) {
-        if (client.player == null) {
-            // The key is still drained so a press made in a menu does not fire later.
-            drain(toggleKey);
-            return;
-        }
-        if (drain(toggleKey)) {
-            PortalLinkConfig config = PortalLinkConfig.get();
-            config.enabled = !config.enabled;
-            config.save();
-            ClientPortalLinkState.markDirty();
+        if (drain(configKey)) {
+            PortalLinkConfigScreen.open(null);
         }
     }
 

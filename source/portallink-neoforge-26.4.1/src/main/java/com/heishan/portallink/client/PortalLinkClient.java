@@ -3,6 +3,7 @@ package com.heishan.portallink.client;
 
 import com.heishan.portallink.PortalLink;
 import com.heishan.portallink.client.command.PortalLinkCommand;
+import com.heishan.portallink.client.gui.PortalLinkConfigScreen;
 import com.heishan.portallink.client.render.PortalLinkHud;
 import com.heishan.portallink.client.render.PortalWorldRenderer;
 import com.heishan.portallink.config.PortalLinkConfig;
@@ -38,14 +39,9 @@ public final class PortalLinkClient {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath(PortalLink.MOD_ID, "main"));
 
     /**
-     * One key for everything the mod draws.
-     *
-     * <p>The panel toggle and the settings screen used to have their own keys, which made "turn the
-     * mod off" mean remembering which of three keys to press. Everything visual now hangs off this
-     * single master switch; the settings screen is reachable from the mod list or
-     * {@code /portallink config}.</p>
+     * P opens the settings screen so every feature can be enabled deliberately by the player.
      */
-    private static KeyMapping toggleKey;
+    private static KeyMapping configKey;
 
     private PortalLinkClient() {
     }
@@ -55,9 +51,9 @@ public final class PortalLinkClient {
         // The category must be registered with the same event as the mapping, otherwise the vanilla
         // controls screen has no label for it and prints the raw key.
         event.registerCategory(CATEGORY);
-        toggleKey = new KeyMapping("key.portallink.toggle", InputConstants.Type.KEYBOARD,
+        configKey = new KeyMapping("key.portallink.config", InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_P, CATEGORY);
-        event.register(toggleKey);
+        event.register(configKey);
     }
 
     @SubscribeEvent
@@ -93,16 +89,8 @@ public final class PortalLinkClient {
     }
 
     private static void handleKeys(Minecraft client) {
-        if (client.player == null) {
-            // The key is still drained so a press made in a menu does not fire later.
-            drain(toggleKey);
-            return;
-        }
-        if (drain(toggleKey)) {
-            PortalLinkConfig config = PortalLinkConfig.get();
-            config.enabled = !config.enabled;
-            config.save();
-            ClientPortalLinkState.markDirty();
+        if (drain(configKey)) {
+            PortalLinkConfigScreen.open(null);
         }
     }
 

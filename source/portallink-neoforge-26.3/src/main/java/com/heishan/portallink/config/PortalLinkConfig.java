@@ -24,13 +24,13 @@ public final class PortalLinkConfig {
     public String language = LANGUAGE_AUTO;
 
     /** Master switch, toggled by the key binding. */
-    public boolean enabled = true;
+    public boolean enabled = false;
 
     /** Draw the destination rectangle each portal maps to. */
-    public boolean renderRanges = true;
+    public boolean renderRanges = false;
 
     /** Draw the floating labels above portals. */
-    public boolean renderLabels = true;
+    public boolean renderLabels = false;
 
     /**
      * Draw a line from a portal towards where its partner maps into this dimension.
@@ -44,7 +44,7 @@ public final class PortalLinkConfig {
     public boolean renderGhosts = false;
 
     /** Keep the markers visible through terrain. */
-    public boolean alwaysOnTop = true;
+    public boolean alwaysOnTop = false;
 
     /** Only draw portals within this many blocks of the camera. */
     public int maxRenderDistance = 1536;
@@ -65,7 +65,7 @@ public final class PortalLinkConfig {
     public int zoneEdgeAlpha = 255;
 
     /** Draw vertical walls, so the area reads as a volume instead of a flat decal. */
-    public boolean showZoneWalls = true;
+    public boolean showZoneWalls = false;
 
     /**
      * Draw the translucent wall and floor surfaces over the whole build height.
@@ -89,10 +89,10 @@ public final class PortalLinkConfig {
     public int zoneDownHeight = 4;
 
     /** Show the compact status list in the corner of the screen. */
-    public boolean showStatusPanel = true;
+    public boolean showStatusPanel = false;
 
     /** Warn in chat when a portal's link is asymmetric ("串门" risk). */
-    public boolean warnOnConflict = true;
+    public boolean warnOnConflict = false;
 
     /** Scale of the floating label text. */
     public float labelScale = 1.0F;
